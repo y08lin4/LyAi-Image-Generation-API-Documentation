@@ -1,5 +1,19 @@
 # LyAi Image Generation API
 
+本项目是 LyAi 图像生成 API 的公开调用文档与 AI 接入说明。用户在 [https://ai-image.ailinyu.de/](https://ai-image.ailinyu.de/) 注册、配置上游 Key 并生成 Bearer API Key 后，即可通过 HTTP API 或 SDK 调用 LyAi 生成图片。
+
+主要功能：
+
+- 使用独立 `Bearer lyra_sk_xxx` 调用图像生成 API。
+- 创建异步生图任务，立即返回任务 ID。
+- 通过任务 ID 轮询任务状态。
+- 下载每张成功生成的图片。
+- 取消排队中或运行中的任务。
+- 提供 curl、Python、TypeScript、Go、Java 示例。
+- 提供 `openapi.yaml`、`llms.txt`、`AGENTS.md` 和 Codex Skill，方便把本仓库地址直接交给 AI 使用。
+
+AI 或 SDK 只需要 LyAi Bearer API Key，不需要、也不应该接触用户的上游 provider Key。
+
 Base URL:
 
 ```text
