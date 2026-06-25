@@ -1,0 +1,327 @@
+openapi: 3.1.0
+info:
+  title: LyAi Image Generation API
+  version: 1.0.0
+  description: |
+    Generate images with LyAi using a Bearer API Key. Users first register at https://ai-image.ailinyu.de/, save a cloud upstream key in settings, and create a LyAi Bearer key.
+servers:
+  - url: https://ai-image.ailinyu.de
+security:
+  - bearerAuth: []
+paths:
+  /v1/image-tasks:
+    post:
+      operationId: createImageTask
+      summary: Create an image generation task
+      description: Creates an asynchronous text-to-image task and returns a task id immediately.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateImageTaskRequest'
+            examples:
+              textToImage:
+                value:
+                  provider: image-2
+                  model: gpt-image-2
+                  mode: text-to-image
+                  prompt: a cinematic portrait of a girl in neon rain
+                  ratio: '1:1'
+                  resolution: standard
+                  quality: auto
+                  outputFormat: png
+                  count: 1
+                  concurrency: 1
+      responses:
+        '200':
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          description: Invalid request or missing upstream cloud key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid Bearer key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/image-tasks/{id}:
+    get:
+      operationId: getImageTask
+      summary: Get an image task
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Task snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '401':
+          description: Missing or invalid Bearer key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/image-tasks/{id}/cancel:
+    post:
+      operationId: cancelImageTask
+      summary: Cancel an image task
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Cancelled task snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '401':
+          description: Missing or invalid Bearer key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/image-tasks/{id}/images/{index}:
+    get:
+      operationId: downloadImageResult
+      summary: Download a generated image
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: index
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Image bytes
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: image/png
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Missing or invalid Bearer key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Image not found or result is not successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: lyra_sk
+  parameters:
+    TaskId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        example: img_20260625143000_abcd1234abcd1234
+  schemas:
+    CreateImageTaskRequest:
+      type: object
+      required:
+        - mode
+        - prompt
+      properties:
+        provider:
+          type: string
+          enum: [image-2, banana]
+          default: image-2
+        model:
+          type: string
+          default: gpt-image-2
+        mode:
+          type: string
+          enum: [text-to-image]
+        prompt:
+          type: string
+          minLength: 1
+        ratio:
+          type: string
+          enum: [auto, '1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9']
+          default: '1:1'
+        resolution:
+          type: string
+          enum: [auto, standard, 2k, 4k]
+          default: standard
+        quality:
+          type: string
+          enum: [auto, low, medium, high]
+          default: auto
+        outputFormat:
+          type: string
+          enum: [auto, png, jpeg, webp]
+          default: png
+        count:
+          type: integer
+          minimum: 1
+          maximum: 12
+          default: 1
+        concurrency:
+          type: integer
+          minimum: 1
+          default: 1
+    TaskResponse:
+      type: object
+      required: [ok, task]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        task:
+          $ref: '#/components/schemas/ImageTask'
+    ImageTask:
+      type: object
+      required: [id, status, stage, progress]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        model:
+          type: string
+        mode:
+          type: string
+        prompt:
+          type: string
+        ratio:
+          type: string
+        resolution:
+          type: string
+        quality:
+          type: string
+        outputFormat:
+          type: string
+        size:
+          type: string
+        count:
+          type: integer
+        concurrency:
+          type: integer
+        status:
+          type: string
+          enum: [queued, running, succeeded, partial_failed, failed, cancelled, interrupted]
+        stage:
+          type: string
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageResult'
+        error:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    ImageResult:
+      type: object
+      required: [index, ok, status]
+      properties:
+        index:
+          type: integer
+        ok:
+          type: boolean
+        status:
+          type: string
+        imageUrl:
+          type: string
+          example: /v1/image-tasks/img_xxx/images/0
+        mime:
+          type: string
+        bytes:
+          type: integer
+        revisedPrompt:
+          type: string
+        actualSize:
+          type: string
+        actualQuality:
+          type: string
+        outputFormat:
+          type: string
+        error:
+          type: string
+        errorText:
+          type: string
+        errorCode:
+          type: string
+        elapsedMs:
+          type: integer
+    ErrorResponse:
+      type: object
+      required: [ok, code, message]
+      properties:
+        ok:
+          type: boolean
+          const: false
+        code:
+          type: string
+          enum: [UNAUTHORIZED, UPSTREAM_KEY_REQUIRED, TASK_CREATE_FAILED, TASK_NOT_FOUND, TASK_IMAGE_NOT_FOUND, BAD_JSON, INTERNAL_ERROR]
+        message:
+          type: string
+        status:
+          type: integer
